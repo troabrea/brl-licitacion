@@ -62,7 +62,16 @@ import {
   matrix,
   url,
 } from "./data";
-import { docs, word, money, costs, fields, save, bundle } from "./docs";
+import {
+  docs,
+  word,
+  money,
+  costs,
+  fields,
+  save,
+  bundle,
+  prepareOffer,
+} from "./docs";
 import { templates } from "./templates";
 const labels = [
     "Resumen",
@@ -208,6 +217,110 @@ const Group = ({
     </details>
   );
 };
+function Offer({ offer, a, d, busy, download, show, run, go }) {
+  const { proposal, envelopeA, envelopeB } = offer;
+  const reviews = a.sections
+    .map(({ page }) => {
+      const items = a.missing
+        .filter((x) => x.page === page)
+        .map((x) => x.label);
+      if (page === 4) {
+        for (const [key, label] of Object.entries(fields))
+          if (!d[key]?.trim()) items.push(label);
+        plans.forEach(([title, , parts], i) => {
+          const remaining = parts.length - a.plan[i].n;
+          if (remaining)
+            items.push(title + " · " + remaining + " por revisar o respaldar");
+        });
+      }
+      return { page, items };
+    })
+    .filter(({ items }) => items.length);
+  return (
+    <Box
+      title="Preparar oferta"
+      aside={<Tag tone="blue">Borradores editables</Tag>}
+    >
+      <div class="offer-main">
+        <div>
+          <strong>{proposal.title}</strong>
+          <small>
+            Un solo Word con alcance, metodología, cronograma, arquitectura,
+            migración, capacitación, soporte, continuidad y equipo.
+          </small>
+        </div>
+        <button class="link" onClick={() => show(proposal.id)}>
+          <BookOpen /> Vista previa
+        </button>
+        <button
+          class="primary"
+          disabled={busy}
+          onClick={() => download(proposal)}
+        >
+          <FileDown /> Generar propuesta
+        </button>
+      </div>
+      <div class="offer-folders">
+        {[
+          [
+            "A",
+            "Oferta técnica",
+            envelopeA,
+            "Propuesta consolidada, matriz, experiencia de la firma y ocho cartas de compromiso.",
+          ],
+          [
+            "B",
+            "Oferta económica",
+            envelopeB,
+            "Desglose económico F02. Completa aparte el formulario oficial SNCC.F.033.",
+          ],
+        ].map(([id, title, files, description]) => (
+          <div>
+            <h3>
+              Sobre {id} · {title}
+            </h3>
+            <p>{description}</p>
+            <button
+              class="outline"
+              disabled={busy}
+              onClick={() =>
+                run(() =>
+                  bundle(files, ref + "-Sobre-" + id + "-Borradores.zip"),
+                )
+              }
+            >
+              <FolderDown /> Descargar sobre {id} · ZIP
+            </button>
+          </div>
+        ))}
+      </div>
+      <Alert>
+        Los campos vacíos de metodología y flujos usan textos sugeridos. Revisa
+        esos textos, los datos pendientes y las adendas. Agrega los formularios
+        oficiales, firmas y anexos por separado. Verifica que el precio ofertado
+        figure solo en el sobre B.
+      </Alert>
+      {reviews.map(({ page, items }) => (
+        <Group
+          key={page}
+          title={labels[page]}
+          help={false}
+          right={<Tag tone="warm">{items.length} por revisar</Tag>}
+        >
+          <ul>
+            {items.map((item) => (
+              <li>{item}</li>
+            ))}
+          </ul>
+          <button class="link" onClick={() => go(page)}>
+            Revisar sección <ArrowRight />
+          </button>
+        </Group>
+      ))}
+    </Box>
+  );
+}
+
 function Art() {
   return (
     <svg class="art" viewBox="0 0 490 210" fill="none" aria-hidden="true">
@@ -337,7 +450,11 @@ function App({ initial }) {
   }
   const a = useMemo(() => analyze(d), [d]),
     list = useMemo(() => docs(d, a), [d]),
-    view = list.find((x) => x.id === preview);
+    offer = pg === 8 ? prepareOffer(list) : null,
+    view =
+      preview === offer?.proposal.id
+        ? offer?.proposal
+        : list.find((x) => x.id === preview);
   if (workspace.error === "auth")
     return (
       <main class="workspace-loading">
@@ -1420,13 +1537,7 @@ function App({ initial }) {
     );
     content = (
       <>
-        <Alert>
-          Los Word son borradores editables. Los campos vacíos de metodología y
-          flujos usan los textos sugeridos sin asignar puntos. Verifica
-          declaraciones, formularios oficiales, campos pendientes, firmas y
-          anexos. El paquete de trabajo contiene material interno y ambos
-          sobres. No lo cargues completo al SECP.
-        </Alert>
+        <Offer {...{ offer, a, d, busy, download, show, run, go }} />
         <Box
           title="Centro de documentos"
           aside={
@@ -1436,10 +1547,14 @@ function App({ initial }) {
               onClick={() => run(() => bundle(filtered))}
             >
               <FolderDown />
-              {busy ? "Generando…" : "Descargar ZIP (" + filtered.length + ")"}
+              {busy ? "Generando…" : "ZIP de trabajo (" + filtered.length + ")"}
             </button>
           }
         >
+          <p>
+            Esta descarga incluye los archivos del filtro actual. «Todos» mezcla
+            material interno y ambos sobres. No subas ese ZIP al SECP.
+          </p>
           {tabs([
             "Todos",
             "Interno",
@@ -1731,9 +1846,14 @@ function App({ initial }) {
               )}
             </div>
             {!pg ? (
-              <button class="primary" onClick={() => go(next)}>
-                Continuar evaluación <ArrowRight />
-              </button>
+              <div class="panel-actions">
+                <button class="outline" onClick={() => go(8)}>
+                  <FolderOpen /> Preparar oferta
+                </button>
+                <button class="primary" onClick={() => go(next)}>
+                  Continuar evaluación <ArrowRight />
+                </button>
+              </div>
             ) : (
               <button class="outline" onClick={() => go(pg >= 9 ? 0 : pg + 1)}>
                 {pg >= 9 ? "Resumen" : "Siguiente"} <ArrowRight />
@@ -1779,13 +1899,22 @@ function App({ initial }) {
           <article>
             <small>{ref} · BORRADOR</small>
             <h1>{view.title}</h1>
-            {view.body.map((x) =>
-              String(x).startsWith("#") ? (
-                <h3>{x.slice(1)}</h3>
-              ) : (
-                <p>{String(x).replace(/^~/, "_________________  ")}</p>
-              ),
-            )}
+            {[view, ...(view.chapters || [])].map((part) => (
+              <>
+                {part !== view && (
+                  <h2>
+                    {part.id} · {part.title}
+                  </h2>
+                )}
+                {part.body.map((x) =>
+                  String(x).startsWith("#") ? (
+                    <h3>{x.slice(1)}</h3>
+                  ) : (
+                    <p>{String(x).replace(/^~/, "_________________  ")}</p>
+                  ),
+                )}
+              </>
+            ))}
           </article>
         </dialog>
       )}

@@ -1,4 +1,4 @@
-import { answers, rfAnswers } from "./suggestions";
+import { answers, rfAnswers } from "./suggestions.js";
 import {
   ref,
   group,
@@ -8,7 +8,7 @@ import {
   functions,
   phases,
   dates,
-} from "./data";
+} from "./data.js";
 import {
   Document,
   Paragraph,
@@ -47,7 +47,7 @@ export const fields = {
   dr: "Respaldo, recuperación, pruebas y responsables",
   sub: "Subcontratistas, tareas y porcentaje, o indicar ninguno",
 };
-const val = (x) => x || "[PENDIENTE]",
+const val = (x) => String(x ?? "").trim() || "[PENDIENTE]",
   par = (x, label) => label + " · " + val(x),
   sign = "~Firma autorizada y sello";
 export function docs(d, a) {
@@ -55,8 +55,13 @@ export function docs(d, a) {
     add = (folder, id, title, body) =>
       out.push({ folder, id, title, body: body.flat(4).filter(Boolean) });
   const org = a.partner
-    ? "Consorcio " + val(d.consortium) + " · " + d.name + " y " + val(d.partner)
-    : d.name + " · RNC " + d.rnc;
+    ? "Consorcio " +
+      val(d.consortium) +
+      " · " +
+      val(d.name) +
+      " y " +
+      val(d.partner)
+    : val(d.name) + " · RNC " + val(d.rnc);
   const firm = [
       org,
       "Representación de la oferta · " + val(d.rep),
@@ -206,7 +211,7 @@ export function docs(d, a) {
     par(d.iso === "Sí" ? d.isoRef : "No declarada", "Seguridad"),
   ]);
   let plan = (i) =>
-    plans[i][2].map((x, j) => par(d["p" + i + j] || answers[i][j], x));
+    plans[i][2].map((x, j) => par(d["p" + i + j]?.trim() || answers[i][j], x));
   add("Sobre A", "T01", "Propuesta técnica de cuidados domiciliarios", [
     firm,
     "#Objetivo y alcance",
@@ -218,7 +223,7 @@ export function docs(d, a) {
     par(d.sub, fields.sub),
     "#Cobertura funcional",
     functions.map((x, i) =>
-      par(d["rf" + i] || rfAnswers[i], "8." + (i + 1) + " · " + x),
+      par(d["rf" + i]?.trim() || rfAnswers[i], "8." + (i + 1) + " · " + x),
     ),
   ]);
   add("Sobre A", "T02", "Matriz de cumplimiento técnico", [
@@ -259,7 +264,7 @@ export function docs(d, a) {
     "Inventariar la extracción institucional de semana 8 con Tecnología. Documentar mapeos, catálogos, cantidades por entidad, identificadores y evidencias. Proteger la copia de origen y separar el ambiente de ensayos.",
     "Ejecutar una muestra representativa antes del fin de semana 14 y el volumen completo en semana 18. Documentar duración, duplicados, rechazos y trazabilidad unitaria. Resolver excepciones con las reglas aprobadas y conservar descartes autorizados en formato abierto.",
     "En semana 21 conciliar por entidad, período y empresa. Exigir completitud de al menos 99.9 % por entidad, cero pérdidas de identificadores o evidencias y cero diferencias inexplicadas. Si falla un control, suspender el corte, conservar el origen, corregir y repetir. Solicitar acta firmada antes de habilitar V1.",
-    par(d.p05 || answers[0][5], "Procedimiento y responsables"),
+    par(d.p05?.trim() || answers[0][5], "Procedimiento y responsables"),
   ]);
   add("Sobre A", "T07", "Transferencia de conocimiento", [
     "Programar talleres institucionales de 12 horas por grupo de hasta 10 personas. Formación técnica de 40 horas para hasta 5 personas y formación de formadores de 8 horas para hasta 100 participantes. Entregar videotutoriales y guía rápida para cuidadores.",
@@ -335,6 +340,51 @@ export function docs(d, a) {
   ]);
   return out;
 }
+
+// Keep the matrix, references and commitments as independent files.
+export function prepareOffer(list) {
+  const select = (folder, id) => {
+    const file = list.find((x) => x.folder === folder && x.id === id);
+    if (!file) throw new Error("Falta el documento " + id);
+    return file;
+  };
+  const technical = (id) => select("Sobre A", id);
+  const chapters = [
+    "T01",
+    "T03",
+    "T04",
+    "T05",
+    "T06",
+    "T07",
+    "T08",
+    "T09",
+    "T10",
+  ].map(technical);
+  const proposal = {
+    folder: "Sobre A",
+    id: "PT",
+    title: "Propuesta técnica consolidada",
+    body: [
+      "Sistema de gestión integral de cuidados domiciliarios",
+      "Dirección de Desarrollo Social Supérate",
+      ref,
+      "#Contenido",
+      ...chapters.map((x) => x.id + " · " + x.title),
+    ],
+    chapters,
+  };
+  return {
+    proposal,
+    envelopeA: [
+      proposal,
+      technical("T02"),
+      technical("E01-E03"),
+      ...group.letters.map((_, i) => technical("C0" + (i + 1))),
+    ],
+    envelopeB: [select("Sobre B", "F02")],
+  };
+}
+
 export async function word(x) {
   let compact = ["01", "02", "04", "T10"].includes(x.id);
   let line = (s, opts = {}) =>
@@ -349,40 +399,46 @@ export async function word(x) {
         }),
       ],
     });
-  let p = x.body
-    .flatMap((v) => String(v).split("\n"))
-    .map((s, j, all) =>
-      s.startsWith("#")
-        ? new Paragraph({
-            heading: HeadingLevel.HEADING_1,
-            keepNext: true,
-            spacing: { before: compact ? 95 : 160, after: compact ? 45 : 100 },
-            children: [
-              new TextRun({
-                text: s.slice(1),
-                bold: true,
-                size: 27,
-                font: "Times New Roman",
-                color: "163B42",
-              }),
-            ],
-          })
-        : s.startsWith("~")
-          ? line("_______________________________   " + s.slice(1), {
-              spacing: { before: 950, after: 100 },
+  const paragraphs = (body) =>
+    body
+      .flatMap((v) => String(v).split("\n"))
+      .map((s, j, all) =>
+        s.startsWith("#")
+          ? new Paragraph({
+              heading: x.chapters
+                ? HeadingLevel.HEADING_2
+                : HeadingLevel.HEADING_1,
               keepNext: true,
+              spacing: {
+                before: compact ? 95 : 160,
+                after: compact ? 45 : 100,
+              },
+              children: [
+                new TextRun({
+                  text: s.slice(1),
+                  bold: true,
+                  size: 27,
+                  font: "Times New Roman",
+                  color: "163B42",
+                }),
+              ],
             })
-          : line(s, {
-              keepLines: s.length < 280,
-              keepNext:
-                (all[j + 1]?.startsWith("~") ||
-                  all[j - 1]?.startsWith("~") ||
-                  s.startsWith("Cumplimiento ·") ||
-                  s.startsWith("Responsabilidades y dedicación ·") ||
-                  s.startsWith("Agradecemos")) &&
-                j < all.length - 1,
-            }),
-    );
+          : s.startsWith("~")
+            ? line("_______________________________   " + s.slice(1), {
+                spacing: { before: 950, after: 100 },
+                keepNext: true,
+              })
+            : line(s, {
+                keepLines: s.length < 280,
+                keepNext:
+                  (all[j + 1]?.startsWith("~") ||
+                    all[j - 1]?.startsWith("~") ||
+                    s.startsWith("Cumplimiento ·") ||
+                    s.startsWith("Responsabilidades y dedicación ·") ||
+                    s.startsWith("Agradecemos")) &&
+                  j < all.length - 1,
+              }),
+      );
   const doc = new Document({
     creator: "Baroli · Licitaciones",
     title: x.title,
@@ -447,7 +503,25 @@ export async function word(x) {
               }),
             ],
           }),
-          ...p,
+          ...paragraphs(x.body),
+          ...(x.chapters || []).flatMap((chapter) => [
+            new Paragraph({
+              heading: HeadingLevel.HEADING_1,
+              pageBreakBefore: chapter.id === "T01",
+              keepNext: true,
+              spacing: { before: 360, after: 180 },
+              children: [
+                new TextRun({
+                  text: chapter.id + " · " + chapter.title,
+                  font: "Times New Roman",
+                  bold: true,
+                  size: 34,
+                  color: "103C45",
+                }),
+              ],
+            }),
+            ...paragraphs(chapter.body),
+          ]),
         ],
       },
     ],
@@ -463,7 +537,7 @@ export function save(content, name, type = "application/octet-stream") {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
-export async function bundle(list) {
+export async function bundle(list, name = "Baroli-0006-Borradores.zip") {
   let files = {};
   for (let x of list)
     files[
@@ -474,9 +548,5 @@ export async function bundle(list) {
         x.title.replace(/[^a-zA-Z0-9áéíóúñÁÉÍÓÚÑ ]/g, "").slice(0, 72) +
         ".docx"
     ] = await word(x);
-  save(
-    zipSync(files, { level: 0 }),
-    "Baroli-0006-Borradores.zip",
-    "application/zip",
-  );
+  save(zipSync(files, { level: 0 }), name, "application/zip");
 }

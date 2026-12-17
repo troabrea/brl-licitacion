@@ -4,6 +4,15 @@ Proyecto de Orca `brl-licitiacion`. [Abrir el sitio](dist/Baroli-Superate-0006.h
 
 El equipo de Baroli Technologies puede evaluar la participación, localizar soportes pendientes y preparar borradores para SUPERATE-CCC-LPN-2026-0006. Las referencias vigentes son TSS (Newton), iCourier y FarmaVisión.
 
+## Preparar oferta
+
+En el panel de oferta, pulsa **Preparar oferta** o abre **Expediente → Documentos**. Revisa los pendientes por sección. **Generar propuesta** descarga un Word editable con T01 y T03 a T10.
+
+- **Sobre A** incluye la propuesta consolidada, la matriz T02, la experiencia de la firma y ocho cartas. La matriz se mantiene aparte para cotejarla con el formato oficial.
+- **Sobre B** incluye únicamente el desglose auxiliar F02. Completa el SNCC.F.033 por separado.
+
+Las descargas por sobre siempre incluyen los mismos tipos de documento, independientemente del filtro del Centro de documentos. Son borradores. Revisa las sugerencias automáticas, adendas, formularios, firmas y soportes externos antes de presentar. El ZIP de trabajo con el filtro «Todos» mezcla documentación interna y ambos sobres.
+
 ## Expediente local
 
 - `expediente/bases/` contiene los documentos disponibles de la convocatoria y dos formularios Word.

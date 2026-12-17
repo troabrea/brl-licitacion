@@ -9,7 +9,7 @@ export const pages = [
   "Describe cada flujo y vincula cada requisito de la tabla 6 con la página que demuestra su aceptación. Revisa los pendientes antes de firmar.",
   "Trabaja en pesos dominicanos con impuestos incluidos. Desglosa el precio una sola vez y revisa garantías y documentación del sobre B.",
   "Registra dudas, responsables y decisiones. Marca para la carta solo las preguntas abiertas que deseas dirigir a Supérate.",
-  "Elige una carpeta, revisa el borrador y descarga Word o el ZIP filtrado. Completa los originales y separa los dos sobres.",
+  "Usa Preparar oferta para generar la propuesta en Word y descargar cada sobre por separado. Más abajo puedes revisar archivos individuales y formularios originales.",
   "Exporta un JSON para respaldar o trasladar las respuestas. Restaurar sustituye el expediente abierto.",
   "Los hallazgos iniciales se mantienen como referencia. La recomendación y las prioridades se recalculan con las respuestas guardadas. Abre cada ficha para resolver lo pendiente.",
 ];
