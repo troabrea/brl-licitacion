@@ -17,7 +17,7 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 WORKDIR /app
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY package.json server.mjs engine.js data.js expediente-data.js ./
+COPY package.json server.mjs auth.mjs engine.js data.js expediente-data.js ./
 USER node
 EXPOSE 3000
 CMD ["node", "server.mjs"]

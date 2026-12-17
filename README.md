@@ -14,13 +14,34 @@ El equipo de Baroli Technologies puede evaluar la participación, localizar sopo
 ## Expediente compartido en Dokploy
 
 1. Crea un servicio de tipo **Docker Compose** desde el repositorio del proyecto y selecciona `compose.yaml`.
-2. Configura `POSTGRES_PASSWORD` y `BAROLI_USERS` en **Environment**. Usa `openssl rand -hex 24` para generar una clave por usuario y otra para PostgreSQL. `BAROLI_USERS` se define en una sola línea como `BAROLI_USERS='{"usuario":"CLAVE_GENERADA_PARA_ESE_USUARIO"}'`. Cada cuenta tiene acceso al mismo expediente.
-3. Agrega un dominio HTTPS para el servicio `baroli` en el puerto interno `3000` y despliega. El navegador solicitará usuario y clave. PostgreSQL queda en la red privada de Compose. El volumen `baroli-postgres` conserva el expediente entre despliegues.
+2. Configura las variables de **Environment** indicadas abajo antes de desplegar. Si ya usas el volumen de PostgreSQL, conserva su contraseña actual.
+3. Agrega el dominio de `BETTER_AUTH_URL` con HTTPS para el servicio `baroli` en el puerto interno `3000` y despliega. El servidor crea las tablas de Better Auth al iniciar. El volumen `baroli-postgres` conserva cuentas, sesiones, segundos factores y expediente entre despliegues.
 4. En **Backups**, programa el respaldo de la base `baroli`, de tipo PostgreSQL, del servicio `postgres`.
 
 El guardado es automático. Los cambios en campos distintos se combinan al sincronizar. La aplicación solicita una decisión cuando el equipo modifica el mismo campo o una persona elimina un registro que otra editó. El botón de estado muestra si todavía hay cambios pendientes.
 
 [Docker Compose en Dokploy](https://docs.dokploy.com/docs/core/docker-compose) · [Dominios HTTPS en Dokploy](https://docs.dokploy.com/docs/core/docker-compose/domains) · [Respaldos de bases de datos](https://docs.dokploy.com/docs/core/databases/backups#backing-up-databases-in-docker-compose)
+
+### Variables y cuentas de acceso
+
+Sustituye los valores de ejemplo en **Environment**. Usa la URL pública exacta del sitio, sin rutas adicionales.
+
+```dotenv
+POSTGRES_PASSWORD=<contraseña de PostgreSQL>
+BETTER_AUTH_URL=https://licitaciones.ejemplo.com
+BETTER_AUTH_SECRET=<secreto aleatorio del servidor>
+BAROLI_USERS='{"temis":"<contraseña inicial>","ana":"<otra contraseña>"}'
+```
+
+Genera `BETTER_AUTH_SECRET` una vez con `openssl rand -hex 32` y guárdalo junto a los respaldos en un lugar protegido. Better Auth lo usa para firmar cookies y cifrar los secretos del autenticador y los códigos de recuperación. Cambiarlo puede impedir el acceso de las cuentas ya configuradas.
+
+`BAROLI_USERS` crea únicamente cuentas nuevas. El usuario distingue mayúsculas y admite letras ASCII, números, punto, guion, guion bajo y @. Las contraseñas admiten de 8 a 128 caracteres. Cada cuenta accede al mismo expediente. Después del primer arranque puedes retirar la variable y volver a definirla para añadir cuentas. Modificar una entrada o quitarla del JSON conserva la contraseña y el acceso de la cuenta existente.
+
+### Inicio y cierre de sesión
+
+En el primer ingreso, introduce usuario y contraseña, escanea el QR con tu autenticador y confirma el código de seis dígitos. Guarda los códigos de recuperación antes de abrir el expediente. Cada uno sirve una sola vez en lugar del código del teléfono, después de validar la contraseña.
+
+La sesión dura 12 horas. **Cerrar sesión** la revoca en el servidor y devuelve al inicio de sesión. Cada nuevo ingreso requiere el segundo factor. La verificación protege el sitio compartido y su API. El archivo HTML abierto desde disco sigue trabajando con datos locales.
 
 ## Migrar las respuestas del HTML local
 
@@ -43,7 +64,7 @@ La instalación verifica el lockfile y exige que pasen al menos 24 horas desde l
 
 El empaquetador incrusta fuentes y dos modelos oficiales disponibles en `templates.js` y genera `dist/Baroli-Superate-0006.html`.
 
-Para probar el sitio compartido con PostgreSQL local, define `DATABASE_URL` y `BAROLI_USERS`, ejecuta `corepack pnpm start` y abre `http://127.0.0.1:3000`. El servidor inicializa la tabla y crea el expediente de esta convocatoria en el primer arranque.
+Para probar el sitio compartido con PostgreSQL local, define `DATABASE_URL`, `BETTER_AUTH_URL=http://127.0.0.1:3000`, `BETTER_AUTH_SECRET` y las cuentas iniciales en `BAROLI_USERS`. Ejecuta `corepack pnpm start` y abre `http://127.0.0.1:3000`.
 
 - data.js contiene los criterios y fechas del pliego y TDR.
 - engine.js evalúa controles y la matriz provisional de 90. Exige evidencia declarada. No comprueba autenticidad de archivos. Las clasificaciones pública y social se tratan como excluyentes por precaución. La suma posible actual es 89 por la rúbrica de UX.

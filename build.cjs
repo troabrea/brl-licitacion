@@ -18,15 +18,6 @@ if (!fs.existsSync("templates.js"))
           .map((n) => [n, fs.readFileSync(dir + n, "base64")]),
       ),
   );
-let code = es.buildSync({
-  entryPoints: ["app.jsx"],
-  bundle: true,
-  write: false,
-  minify: true,
-  jsxFactory: "h",
-  jsxFragment: "Fragment",
-  target: "es2020",
-}).outputFiles[0].text;
 let font = ["dm-sans", "manrope"]
   .map(
     (n, i) =>
@@ -44,12 +35,27 @@ let font = ["dm-sans", "manrope"]
       ') format("woff2")}',
   )
   .join("");
-fs.writeFileSync(
-  out + "Baroli-Superate-0006.html",
-  '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baroli Ofertas · Supérate 0006</title><style>' +
-    font +
-    fs.readFileSync("style.css", "utf8") +
-    '</style><div id="app"></div><script>' +
-    code.replace(/<\/script/gi, "<\\/script") +
-    "</script></html>",
-);
+for (const [entry, output] of [
+  ["app.jsx", "Baroli-Superate-0006.html"],
+  ["login.jsx", "login.html"],
+]) {
+  let code = es.buildSync({
+    entryPoints: [entry],
+    loader: { ".png": "dataurl" },
+    bundle: true,
+    write: false,
+    minify: true,
+    jsxFactory: "h",
+    jsxFragment: "Fragment",
+    target: "es2020",
+  }).outputFiles[0].text;
+  fs.writeFileSync(
+    out + output,
+    '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baroli Ofertas · Supérate 0006</title><style>' +
+      font +
+      fs.readFileSync("style.css", "utf8") +
+      '</style><div id="app"></div><script>' +
+      code.replace(/<\/script/gi, "<\\/script") +
+      "</script></html>",
+  );
+}

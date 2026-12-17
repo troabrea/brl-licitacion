@@ -1,3 +1,5 @@
+import { Brand } from "./Brand";
+import { signOut } from "./access";
 import { Help } from "./Help";
 import { pages, sections, fieldHelp, rowHelp } from "./guidance";
 import { Analysis } from "./analysis";
@@ -5,6 +7,7 @@ import { answers, rfAnswers } from "./suggestions";
 import { h, render, Fragment } from "preact";
 import { useEffect, useState, useMemo } from "preact/hooks";
 import {
+  LogOut,
   ChartNoAxesCombined,
   LayoutDashboard,
   Building2,
@@ -208,8 +211,8 @@ const Group = ({
 function Art() {
   return (
     <svg class="art" viewBox="0 0 490 210" fill="none" aria-hidden="true">
-      <circle cx="325" cy="112" r="92" fill="#b2ebce" opacity=".15" />
-      <circle cx="325" cy="112" r="67" fill="#c6f793" opacity=".18" />
+      <circle cx="325" cy="112" r="92" fill="currentColor" opacity=".15" />
+      <circle cx="325" cy="112" r="67" fill="currentColor" opacity=".18" />
       <g stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
         {[20, 52, 76, 98, 141, 158, 203, 252, 420, 464].map((x, i) => (
           <path
@@ -219,7 +222,7 @@ function Art() {
         ))}
         <path
           d="M80 192h395M110 184h336m-298-8h265M160 105h236v71H160zM155 98h247v7H155zM152 96h252l-6-6H158zM163 90v-9h229v9M214 176v-67l64-27 64 27v67M203 112l75-35 75 35zM218 116h120m-118 6h115m-113 46h112M240 82V69h76v13m-72-13v-6h68v6m-64-6v-9h60v9m-58-9q0-20 28-36 28 16 28 36zM278 18v-17l18 4-18 5m-13 44q0-22 13-36 13 14 13 36M278 18v36"
-          fill="#155750"
+          fill="#195e91"
         />
         {[170, 186, 202, 348, 364, 380].map((x) => (
           <path d={"M" + x + " 175v-33q5-11 10 0v33m-10-46v-17h10v17z"} />
@@ -315,9 +318,40 @@ function App({ initial }) {
     [busy, wait] = useState(false),
     [tab, choose] = useState("Todos"),
     [error, warn] = useState("");
+  const [leaving, setLeaving] = useState(false);
+  async function logout() {
+    if (
+      pending &&
+      !confirm("Quedan cambios sin guardar. ¿Cerrar sesión y descartarlos?")
+    )
+      return;
+    setLeaving(true);
+    try {
+      await signOut();
+      workspace.leave();
+      location.replace("/");
+    } catch {
+      warn("No se pudo cerrar la sesión. Inténtalo de nuevo.");
+      setLeaving(false);
+    }
+  }
   const a = useMemo(() => analyze(d), [d]),
     list = useMemo(() => docs(d, a), [d]),
     view = list.find((x) => x.id === preview);
+  if (workspace.error === "auth")
+    return (
+      <main class="workspace-loading">
+        <Box title="Tu sesión terminó">
+          <p>
+            Hay cambios pendientes en esta pestaña. Inicia sesión en otra
+            pestaña y vuelve aquí para reanudar el guardado.
+          </p>
+          <a class="primary" href="/" target="_blank" rel="noopener">
+            Iniciar sesión
+          </a>
+        </Box>
+      </main>
+    );
   const storageStatus = conflict
     ? "Cambios en conflicto"
     : workspace.error
@@ -605,7 +639,7 @@ function App({ initial }) {
             <path
               d="M20,110 A82,82 0 1 1 180,110"
               pathLength="90"
-              stroke={a.score ? "#108873" : "transparent"}
+              stroke={a.score ? "var(--primary)" : "transparent"}
               stroke-width="13"
               stroke-dasharray={a.score + " 100"}
               fill="none"
@@ -635,7 +669,7 @@ function App({ initial }) {
                 <i
                   style={{
                     width: (100 * a.parts[i]) / [25, 42, 23][i] + "%",
-                    background: ["#1c8876", "#4876bc", "#d99639"][i],
+                    background: ["var(--primary)", "#6372ba", "#d99639"][i],
                   }}
                 />
               </div>
@@ -1547,14 +1581,7 @@ function App({ initial }) {
         />
       )}
       <aside class={"sidebar " + (menu ? "opened" : "")}>
-        <div class="brand">
-          <svg width="34" height="36" viewBox="0 0 36 36">
-            <path fill="#188072" d="M3 3h19c11 0 12 14 2 15L3 18z" />
-            <path fill="#103a42" d="M3 21h22c11 0 10 13 0 13H3z" />
-            <path fill="#fff" d="M10 10h10v3H10zm0 16h12v3H10z" />
-          </svg>
-          Baroli<span>Ofertas</span>
-        </div>
+        <Brand />
         <nav>
           {nav(0)}
           {nav(10)}
@@ -1607,6 +1634,18 @@ function App({ initial }) {
           >
             {a.score} / 90 pts
           </button>
+          {shared && (
+            <button
+              class="logout"
+              title="Cerrar sesión"
+              aria-label="Cerrar sesión"
+              disabled={leaving}
+              onClick={logout}
+            >
+              <LogOut />
+              <span>Cerrar sesión</span>
+            </button>
+          )}
         </header>
         <main key={pg}>
           {error && (
@@ -1620,11 +1659,9 @@ function App({ initial }) {
               <p>
                 {!shared
                   ? "Sin almacenamiento disponible en este navegador."
-                  : workspace.error === "auth"
-                    ? "El servidor requiere acceso. Si tienes cambios pendientes, exporta una copia antes de volver a ingresar."
-                    : pending
-                      ? "El servidor no responde. Tus cambios siguen en esta pestaña y se volverán a intentar guardar."
-                      : "No se pudo consultar el expediente compartido. Se volverá a intentar automáticamente."}
+                  : pending
+                    ? "El servidor no responde. Tus cambios siguen en esta pestaña y se volverán a intentar guardar."
+                    : "No se pudo consultar el expediente compartido. Se volverá a intentar automáticamente."}
               </p>
               <div class="tools">
                 {shared && (
@@ -1762,7 +1799,8 @@ function SharedApp() {
     setStatus("loading");
     try {
       ready((await expedienteRequest()).snapshot);
-    } catch {
+    } catch (error) {
+      if (error.message === "auth") return location.replace("/");
       setStatus("error");
     }
   }

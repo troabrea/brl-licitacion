@@ -1,4 +1,5 @@
-import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { initializeAuth } from "./auth.mjs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import pg from "pg";
@@ -6,28 +7,6 @@ import { ref } from "./data.js";
 import { seed } from "./engine.js";
 import { assignRowKeys, validateExpediente } from "./expediente-data.js";
 
-const hash = (secret) => createHash("sha256").update(secret).digest();
-function readAccounts() {
-  const raw = JSON.parse(process.env.BAROLI_USERS || "{}");
-  const entries = Object.entries(raw ?? {});
-  if (
-    !entries.length ||
-    Array.isArray(raw) ||
-    entries.some(
-      ([name, secret]) =>
-        !/^[a-z0-9._@-]+$/i.test(name) ||
-        typeof secret !== "string" ||
-        secret.length < 24,
-    )
-  )
-    throw new Error(
-      "BAROLI_USERS debe contener usuarios con claves de al menos 24 caracteres.",
-    );
-  return new Map(entries.map(([name, secret]) => [name, hash(secret)]));
-}
-
-const accounts = readAccounts();
-const unknownAccount = hash(randomUUID());
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL || undefined,
   connectionTimeoutMillis: 5000,
@@ -40,6 +19,8 @@ pool.on("error", (error) =>
 const html = await readFile(
   new URL("./dist/Baroli-Superate-0006.html", import.meta.url),
 );
+const login = await readFile(new URL("./dist/login.html", import.meta.url));
+let auth;
 const db = await pool.connect();
 try {
   await db.query("BEGIN");
@@ -55,6 +36,7 @@ try {
     "INSERT INTO expedientes (id, data) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING",
     [ref, assignRowKeys(seed(), randomUUID)],
   );
+  auth = await initializeAuth(pool);
   await db.query("COMMIT");
 } catch (error) {
   await db.query("ROLLBACK");
@@ -63,39 +45,29 @@ try {
   db.release();
 }
 
-function authorized(header) {
-  const token = /^Basic ([A-Za-z0-9+/]+=*)$/i.exec(header || "")?.[1];
-  if (!token) return false;
-  const value = Buffer.from(token, "base64").toString("utf8");
-  const separator = value.indexOf(":");
-  if (separator < 1) return false;
-  const expected = accounts.get(value.slice(0, separator));
-  return (
-    timingSafeEqual(
-      hash(value.slice(separator + 1)),
-      expected || unknownAccount,
-    ) && Boolean(expected)
-  );
-}
-
 function json(res, status, data) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(data));
 }
 
-async function readBody(req) {
+async function readBody(req, isAuth = false) {
   const chunks = [];
   let bytes = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     bytes += chunk.length;
-    if (bytes > 2 * 1024 * 1024) {
+    if (bytes > (isAuth ? 8192 : 2 * 1024 * 1024)) {
       req.resume();
-      return { status: 413, error: "El expediente supera 2 MiB." };
+      return { status: 413, error: "Solicitud demasiado grande." };
     }
     chunks.push(chunk);
   }
   try {
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (isAuth) {
+      if (body && typeof body === "object" && !Array.isArray(body))
+        return { body };
+      return { status: 400, error: "Datos inválidos." };
+    }
     if (
       Number.isSafeInteger(body?.revision) &&
       body.revision >= 0 &&
@@ -127,22 +99,29 @@ const server = createServer(async (req, res) => {
         ok: Boolean(result.rowCount),
       });
     }
-    if (!authorized(req.headers.authorization)) {
-      res.setHeader(
-        "WWW-Authenticate",
-        'Basic realm="Baroli Ofertas", charset="UTF-8"',
-      );
-      return json(res, 401, { error: "Acceso requerido." });
+    if (path.startsWith("/api/auth/")) {
+      if (
+        req.method !== "POST" ||
+        req.headers["content-type"] !== "application/json"
+      )
+        return json(res, 400, {});
+      const { body, status } = await readBody(req, true);
+      if (!body) return json(res, status, {});
+      const [result, payload] = await auth.handle(req, res, path, body);
+      return json(res, result, payload);
     }
     if (
       (path === "/" || path === "/Baroli-Superate-0006.html") &&
       ["GET", "HEAD"].includes(req.method)
     ) {
+      const page = (await auth.authorized(req)) ? html : login;
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return res.end(req.method === "HEAD" ? undefined : html);
+      return res.end(req.method === "HEAD" ? undefined : page);
     }
     if (path !== "/api/expediente")
       return json(res, 404, { error: "Ruta desconocida." });
+    if (!(await auth.authorized(req)))
+      return json(res, 401, { error: "Acceso requerido." });
     if (req.method === "GET") {
       const { rows } = await readExpediente();
       return rows.length

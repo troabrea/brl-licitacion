@@ -3,7 +3,9 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      BAROLI_USERS: "${BAROLI_USERS:?Configura las cuentas de Baroli}"
+      BAROLI_USERS: "${BAROLI_USERS:-}"
+      BETTER_AUTH_URL: "${BETTER_AUTH_URL:?Configura la URL pública de Baroli}"
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:?Configura el secreto de Better Auth}"
       PGHOST: postgres
       PGUSER: baroli
       PGDATABASE: baroli

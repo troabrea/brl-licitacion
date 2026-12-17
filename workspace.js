@@ -46,6 +46,7 @@ export function useExpediente(initial) {
     replace: false,
   }));
   const current = useRef(state);
+  const leaving = useRef(false);
   const shared = Boolean(initial);
   const pending = shared && state.draft !== state.base.data;
 
@@ -69,10 +70,18 @@ export function useExpediente(initial) {
     });
   }
 
+  function lock() {
+    const { base, draft } = current.current;
+    if (leaving.current) return;
+    if (draft === base.data) return location.replace("/");
+    update({ error: "auth" });
+  }
+
   async function sync() {
     const { base, draft, saving, conflict } = current.current;
-    if (!base || saving || conflict) return;
-    const writing = draft !== base.data;
+    if (!base || saving || leaving.current) return;
+    const writing =
+      !conflict && current.current.error !== "auth" && draft !== base.data;
     update({ saving: true });
     try {
       const response = await expedienteRequest(
@@ -80,7 +89,9 @@ export function useExpediente(initial) {
       );
       const remote = response.snapshot;
       const live = current.current;
-      if (writing && !response.conflict) {
+      if (live.conflict) {
+        update({ error: false });
+      } else if (writing && !response.conflict) {
         const latest = live.draft === draft;
         update({
           base: remote,
@@ -106,7 +117,8 @@ export function useExpediente(initial) {
         update({ error: false });
       }
     } catch (error) {
-      update({ error: error.message === "auth" ? "auth" : "connection" });
+      if (error.message === "auth") return lock();
+      if (current.current.error !== "auth") update({ error: "connection" });
     } finally {
       update({ saving: false });
     }
@@ -146,22 +158,31 @@ export function useExpediente(initial) {
 
   useEffect(() => {
     if (!shared) return;
+    const channel =
+      window.BroadcastChannel && new BroadcastChannel("baroli-logout");
+    if (channel) channel.onmessage = lock;
     const timer = setInterval(sync, 5000);
     const onFocus = () => sync();
     const onUnload = (event) => {
       const { base, draft } = current.current;
-      if (draft === base.data) return;
+      if (leaving.current || draft === base.data) return;
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
     window.addEventListener("beforeunload", onUnload);
+    const restorePage = (event) => {
+      if (event.persisted) location.reload();
+    };
+    window.addEventListener("pageshow", restorePage);
     return () => {
+      channel?.close();
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onFocus);
       window.removeEventListener("beforeunload", onUnload);
+      window.removeEventListener("pageshow", restorePage);
     };
   }, [shared]);
 
@@ -173,5 +194,23 @@ export function useExpediente(initial) {
           state.conflict.remote.data,
         ).conflicts
       : [];
-  return { ...state, shared, pending, conflicts, set, restore, sync, resolve };
+  function leave() {
+    leaving.current = true;
+    if (window.BroadcastChannel) {
+      const channel = new BroadcastChannel("baroli-logout");
+      channel.postMessage("logout");
+      channel.close();
+    }
+  }
+  return {
+    ...state,
+    shared,
+    pending,
+    conflicts,
+    set,
+    restore,
+    sync,
+    resolve,
+    leave,
+  };
 }
