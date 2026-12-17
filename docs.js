@@ -457,7 +457,7 @@ export async function word(x) {
                 children: [
                   new TextRun({
                     text:
-                      ref +
+                      (x.reference || ref) +
                       "     /     " +
                       x.id +
                       "     /     BORRADOR PARA REVISIÓN",

@@ -6,6 +6,8 @@ services:
       BAROLI_USERS: "${BAROLI_USERS:-}"
       BETTER_AUTH_URL: "${BETTER_AUTH_URL:?Configura la URL pública de Baroli}"
       BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:?Configura el secreto de Better Auth}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      OPENROUTER_MODEL: "${OPENROUTER_MODEL:-}"
       PGHOST: postgres
       PGUSER: baroli
       PGDATABASE: baroli

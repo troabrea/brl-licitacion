@@ -10,7 +10,7 @@
     "npm": "<0.0.0"
   },
   "scripts": {
-    "test": "node qa.cjs && node qa-workspace.mjs && node qa-offer.mjs",
+    "test": "node qa.cjs && node qa-workspace.mjs && node qa-offer.mjs && node qa-platform.mjs",
     "build": "node build.cjs",
     "start": "node server.mjs"
   },

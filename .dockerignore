@@ -3,6 +3,10 @@
 node_modules
 dist
 qa-engine.cjs
-expediente
+expediente/*
+!expediente/bases/
+expediente/bases/*
+!expediente/bases/Pliego de condiciones LPN-0006.pdf
+!expediente/bases/Terminos de Referencia.pdf
 CONVERSACION.md
 Baroli-respaldo-*.json

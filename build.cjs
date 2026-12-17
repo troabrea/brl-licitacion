@@ -51,7 +51,7 @@ for (const [entry, output] of [
   }).outputFiles[0].text;
   fs.writeFileSync(
     out + output,
-    '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baroli Ofertas · Supérate 0006</title><style>' +
+    '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baroli Ofertas</title><style>' +
       font +
       fs.readFileSync("style.css", "utf8") +
       '</style><div id="app"></div><script>' +

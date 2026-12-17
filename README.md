@@ -1,10 +1,46 @@
-# Baroli Ofertas · Supérate 0006
+# Baroli Ofertas
 
 Proyecto de Orca `brl-licitiacion`. [Abrir el sitio](dist/Baroli-Superate-0006.html) · [Conversación de origen](CONVERSACION.md) · [Visión general en el Vault](file:///Users/temis/Vault/Proyectos/Baroli%20Ofertas/Baroli%20Ofertas.md)
 
+## Plataforma compartida
+
+El servidor abre **Licitaciones**. Las cuentas del equipo tienen acceso a todos los proyectos, archivos, versiones y consumos. El HTML abierto desde disco mantiene únicamente la experiencia local de Supérate.
+
+1. Completa **Mi empresa** y sube documentación reutilizable a **Biblioteca**. Las licitaciones nuevas copian el perfil al crearse. Cambiar el perfil no actualiza automáticamente las fichas anteriores.
+2. En **Nueva licitación**, indica la referencia, el título y la institución. Adjunta las bases del proceso y vincula los archivos de la empresa que quieras consultar.
+3. Crea requisitos manualmente o usa **Extraer requisitos**. Revisa los criterios, montos y fechas. La extracción completa campos vacíos y añade requisitos seleccionados. Guarda la ficha con **Guardar cambios** antes de usar el asistente. Si dos personas modifican la misma revisión, la segunda debe conservar su borrador y partir de la ficha actualizada.
+4. En **Requisitos**, registra las respuestas y soportes. Se suman los puntos estimados de requisitos verificados con evidencia declarada. La suma es orientativa. Revisa las reglas especiales de cada pliego.
+5. En **Preparar oferta**, revisa la propuesta técnica y genera los borradores. El sobre A agrupa los requisitos ajenos al área Económica y la matriz. El B incluye el importe, el desglose y las respuestas económicas. Las descargas no adjuntan originales de la biblioteca. Comprueba la clasificación de cada requisito, las firmas y el texto libre.
+6. En **Evaluación IA** compara el análisis de los documentos seleccionados con los puntos internos. **Versiones** conserva las auditorías y permite crear copias manuales o recuperar una ficha como borrador. Los cambios en requisitos, estado o propuesta también guardan versiones. Al cambiar a Presentada se conserva una copia con el perfil, las respuestas y las referencias a archivos.
+7. Actualiza el estado y el monto en la ficha para mantener las estadísticas del panel. Archivar un proyecto o retirar un documento de la lista conserva sus datos históricos.
+
+### Actualizar la instalación de Dokploy
+
+Antes de desplegar, verifica el último respaldo restaurable de PostgreSQL y conserva el servicio, el proyecto de Compose, el volumen `baroli-postgres`, la contraseña de la base y `BETTER_AUTH_SECRET`. El arranque añade las tablas de licitaciones, empresa, archivos, versiones y consumo bajo el bloqueo de inicio existente. Supérate sigue leyendo y guardando sus respuestas en la tabla `expedientes` anterior. El pliego y los TDR entran en la cola de lectura la primera vez. Los originales se almacenan en PostgreSQL, por lo que los respaldos aumentan de tamaño.
+
+Tras el despliegue, comprueba `/healthz`, inicia sesión y abre **Licitaciones → Cuidados domiciliarios → Abrir panel de Supérate**. Verifica las respuestas y el puntaje antes de trabajar. Para volver al código anterior, redespliega la imagen anterior conservando la base y el volumen. Las tablas nuevas quedarán disponibles para la próxima actualización.
+
+### IA opcional
+
+Configura estas variables privadas en Environment de Dokploy y vuelve a desplegar.
+
+```dotenv
+OPENROUTER_API_KEY=<clave privada>
+OPENROUTER_MODEL=<proveedor/modelo>
+```
+
+Usa un modelo con salida JSON y contexto suficiente para las bases. El servidor llama a [Chat Completions de OpenRouter](https://openrouter.ai/docs/api/reference/overview) solo al solicitar una acción. No requiere un modelo de intención. Sin ambas variables, la aplicación permite trabajar manualmente.
+
+- Antes de cada consulta revisa los archivos seleccionados. La extracción envía texto de los archivos. Las demás acciones también pueden incluir datos del perfil, personal, experiencia, requisitos y respuestas del proyecto. Omite información sensible. La auditoría recibe los máximos y el servidor agrega las puntuaciones internas al recibir el resultado. Los campos de importe y desglose se excluyen, pero los archivos seleccionados y textos libres pueden contener precios.
+- La búsqueda de fragmentos usa términos ponderados por frecuencia documental. Si no caben las fuentes completas para extracción o auditoría, divide la selección. Las referencias se validan contra los fragmentos enviados. Confirma su interpretación, especialmente la de tablas escaneadas. Los DOCX y TXT se tratan como texto continuo.
+- **Uso de IA** muestra las consultas y los importes informados por OpenRouter por usuario, modelo y proyecto. Cada acción puede tener costo, incluso cuando se descarta la sugerencia.
+- El servicio admite PDF de hasta 200 páginas, DOCX y TXT de hasta 20 MB por archivo. La imagen incluye Python 3, Poppler y Tesseract con español. Para ejecutar el servidor local instala esas herramientas y comprueba que `tesseract --list-langs` incluya `spa`.
+
+## Supérate 0006
+
 El equipo de Baroli Technologies puede evaluar la participación, localizar soportes pendientes y preparar borradores para SUPERATE-CCC-LPN-2026-0006. Las referencias vigentes son TSS (Newton), iCourier y FarmaVisión.
 
-## Preparar oferta
+### Preparar oferta
 
 En el panel de oferta, pulsa **Preparar oferta** o abre **Expediente → Documentos**. Revisa los pendientes por sección. **Generar propuesta** descarga un Word editable con T01 y T03 a T10.
 
@@ -27,7 +63,7 @@ Las descargas por sobre siempre incluyen los mismos tipos de documento, independ
 3. Agrega el dominio de `BETTER_AUTH_URL` con HTTPS para el servicio `baroli` en el puerto interno `3000` y despliega. El servidor crea las tablas de Better Auth al iniciar. El volumen `baroli-postgres` conserva cuentas, sesiones, segundos factores y expediente entre despliegues.
 4. En **Backups**, programa el respaldo de la base `baroli`, de tipo PostgreSQL, del servicio `postgres`.
 
-El guardado es automático. Los cambios en campos distintos se combinan al sincronizar. La aplicación solicita una decisión cuando el equipo modifica el mismo campo o una persona elimina un registro que otra editó. El botón de estado muestra si todavía hay cambios pendientes.
+El panel original de Supérate guarda automáticamente. Los cambios en campos distintos se combinan al sincronizar. La aplicación solicita una decisión cuando el equipo modifica el mismo campo o una persona elimina un registro que otra editó. El botón de estado muestra si todavía hay cambios pendientes.
 
 [Docker Compose en Dokploy](https://docs.dokploy.com/docs/core/docker-compose) · [Dominios HTTPS en Dokploy](https://docs.dokploy.com/docs/core/docker-compose/domains) · [Respaldos de bases de datos](https://docs.dokploy.com/docs/core/databases/backups#backing-up-databases-in-docker-compose)
 
@@ -44,7 +80,7 @@ BAROLI_USERS='{"temis":"<contraseña inicial>","ana":"<otra contraseña>"}'
 
 Genera `BETTER_AUTH_SECRET` una vez con `openssl rand -hex 32` y guárdalo junto a los respaldos en un lugar protegido. Better Auth lo usa para firmar cookies y cifrar los secretos del autenticador y los códigos de recuperación. Cambiarlo puede impedir el acceso de las cuentas ya configuradas.
 
-`BAROLI_USERS` crea únicamente cuentas nuevas. El usuario distingue mayúsculas y admite letras ASCII, números, punto, guion, guion bajo y @. Las contraseñas admiten de 8 a 128 caracteres. Cada cuenta accede al mismo expediente. Después del primer arranque puedes retirar la variable y volver a definirla para añadir cuentas. Modificar una entrada o quitarla del JSON conserva la contraseña y el acceso de la cuenta existente.
+`BAROLI_USERS` crea únicamente cuentas nuevas. El usuario distingue mayúsculas y admite letras ASCII, números, punto, guion, guion bajo y @. Las contraseñas admiten de 8 a 128 caracteres. Cada cuenta accede a la cartera compartida. Después del primer arranque puedes retirar la variable y volver a definirla para añadir cuentas. Modificar una entrada o quitarla del JSON conserva la contraseña y el acceso de la cuenta existente.
 
 ### Inicio y cierre de sesión
 
@@ -56,7 +92,7 @@ La sesión dura 12 horas. **Cerrar sesión** la revoca en el servidor y devuelve
 
 1. Abre la copia original del HTML en el navegador y perfil donde se registraron las respuestas.
 2. En **Datos y respaldo**, selecciona **Exportar JSON**.
-3. Entra al sitio compartido, abre **Datos y respaldo** y elige **Restaurar respaldo**. La importación reemplaza el expediente del equipo. Si ya se registraron respuestas en el servidor, exporta primero una copia del expediente compartido.
+3. Entra al sitio compartido, abre el panel de Supérate y ve a **Datos y respaldo** y elige **Restaurar respaldo**. La importación reemplaza el expediente del equipo. Si ya se registraron respuestas en el servidor, exporta primero una copia del expediente compartido.
 
 El HTML que se abre desde disco conserva el guardado local en el navegador. Los respaldos JSON contienen respuestas sin cifrar. Las referencias de anexos son texto y los archivos originales se conservan por separado.
 

@@ -1,3 +1,6 @@
+import { Platform } from "./platform/Workspace";
+import { Assistant } from "./platform/AI";
+import { api, projectLink } from "./platform/client";
 import { Brand } from "./Brand";
 import { signOut } from "./access";
 import { Help } from "./Help";
@@ -8,6 +11,7 @@ import { h, render, Fragment } from "preact";
 import { useEffect, useState, useMemo } from "preact/hooks";
 import {
   LogOut,
+  Sparkles,
   ChartNoAxesCombined,
   LayoutDashboard,
   Building2,
@@ -431,6 +435,7 @@ function App({ initial }) {
     [busy, wait] = useState(false),
     [tab, choose] = useState("Todos"),
     [error, warn] = useState("");
+  const [assistant, assist] = useState(null);
   const [leaving, setLeaving] = useState(false);
   async function logout() {
     if (
@@ -573,7 +578,23 @@ function App({ initial }) {
         {...attrs}
       />
     );
-    if (!guidance)
+    const ai = shared && (pg === 4 || pg === 5) && type === "area" && !arr && (
+      <button
+        class="link ai-field"
+        disabled={pending || busy || !!conflict}
+        onClick={() =>
+          run(async () => {
+            const [row, home] = await Promise.all([api("/" + ref), api()]);
+            if (row.legacy_revision !== workspace.base.revision)
+              return warn("Sincroniza el expediente antes de consultar.");
+            assist({ row, model: home.model, label, original: v, keyName: k });
+          })
+        }
+      >
+        <Sparkles /> Asistente IA
+      </button>
+    );
+    if (!guidance && !ai)
       return (
         <label>
           {label}
@@ -584,6 +605,7 @@ function App({ initial }) {
       <div class={"control " + (type === "area" ? "span" : "")}>
         <label for={id}>{label}</label>
         {hint}
+        {ai}
         {control}
       </div>
     );
@@ -1698,6 +1720,18 @@ function App({ initial }) {
       <aside class={"sidebar " + (menu ? "opened" : "")}>
         <Brand />
         <nav>
+          {shared && (
+            <>
+              <a class="nav" href="/">
+                <FolderOpen />
+                Licitaciones
+              </a>
+              <a class="nav" href={projectLink(ref, "ai")}>
+                <Sparkles />
+                Evaluación IA
+              </a>
+            </>
+          )}
           {nav(0)}
           {nav(10)}
           <h5>Evaluación</h5>
@@ -1871,6 +1905,26 @@ function App({ initial }) {
           )}
         </main>
       </div>
+      {assistant && (
+        <Assistant
+          {...assistant}
+          task="suggest"
+          field
+          close={() => assist(null)}
+          apply={(result) => {
+            const k = assistant.keyName;
+            if ((d[k] ?? "") !== assistant.original)
+              return warn(
+                "La respuesta cambió. Vuelve a generar la sugerencia.",
+              );
+            set((prev) => ({
+              ...prev,
+              [k]: result.text,
+              ...(/^p[0-9]+$/.test(k) ? { ["ok" + k.slice(1)]: false } : {}),
+            }));
+          }}
+        />
+      )}
       {view && (
         <dialog
           ref={(el) => {
@@ -1956,6 +2010,13 @@ function SharedApp() {
 }
 
 render(
-  location.protocol === "file:" ? <App /> : <SharedApp />,
+  location.protocol === "file:" ? (
+    <App />
+  ) : new URLSearchParams(location.search).get("superate") === "1" ||
+    location.pathname.endsWith(".html") ? (
+    <SharedApp />
+  ) : (
+    <Platform />
+  ),
   document.getElementById("app"),
 );

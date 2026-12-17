@@ -116,10 +116,10 @@ export async function initializeAuth(pool) {
 
   async function authorized(req) {
     const login = await getSession(req);
-    return (
-      login?.session.mfaVerified === true &&
+    return login?.session.mfaVerified === true &&
       login.user.twoFactorEnabled === true
-    );
+      ? login.user
+      : null;
   }
 
   // Only expose the five actions used by the login screen and the workspace.

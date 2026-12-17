@@ -1,3 +1,6 @@
+import { initializePlatform, platformRoute } from "./platform/store.mjs";
+import { startWorker } from "./platform/files.mjs";
+import { InputError } from "./platform/assistant.mjs";
 import { randomUUID } from "node:crypto";
 import { initializeAuth } from "./auth.mjs";
 import { readFile } from "node:fs/promises";
@@ -36,6 +39,7 @@ try {
     "INSERT INTO expedientes (id, data) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING",
     [ref, assignRowKeys(seed(), randomUUID)],
   );
+  await initializePlatform(db);
   auth = await initializeAuth(pool);
   await db.query("COMMIT");
 } catch (error) {
@@ -50,7 +54,7 @@ function json(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-async function readBody(req, isAuth = false) {
+async function readBody(req, isAuth = false, general = false) {
   const chunks = [];
   let bytes = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
@@ -63,7 +67,7 @@ async function readBody(req, isAuth = false) {
   }
   try {
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    if (isAuth) {
+    if (isAuth || general) {
       if (body && typeof body === "object" && !Array.isArray(body))
         return { body };
       return { status: 400, error: "Datos inválidos." };
@@ -118,6 +122,19 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(req.method === "HEAD" ? undefined : page);
     }
+    if (path === "/api/platform" || path.startsWith("/api/platform/")) {
+      const user = await auth.authorized(req);
+      if (!user) return json(res, 401, { error: "Acceso requerido." });
+      return await platformRoute({
+        pool,
+        req,
+        res,
+        path,
+        actor: user.name,
+        readBody,
+        json,
+      });
+    }
     if (path !== "/api/expediente")
       return json(res, 404, { error: "Ruta desconocida." });
     if (!(await auth.authorized(req)))
@@ -155,13 +172,18 @@ const server = createServer(async (req, res) => {
       ? json(res, 409, rows[0])
       : json(res, 503, { error: "Expediente no disponible." });
   } catch (error) {
+    if (error instanceof InputError)
+      return json(res, error.status, { error: error.message });
+    if (error.code === "23505")
+      return json(res, 409, { error: "Ya existe esa referencia." });
     console.error("Solicitud Baroli", error.code || error.name);
     if (!res.destroyed)
       json(res, 503, { error: "Servicio temporalmente no disponible." });
   }
 });
 
-server.requestTimeout = 15000;
+const stopWorker = startWorker(pool);
+server.requestTimeout = 90000;
 server.listen(
   Number(process.env.PORT || 3000),
   process.env.HOST || "127.0.0.1",
@@ -170,5 +192,11 @@ server.listen(
   },
 );
 for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.once(signal, () => server.close(() => pool.end()));
+  process.once(signal, () => {
+    const stopped = stopWorker();
+    server.close(async () => {
+      await stopped;
+      await pool.end();
+    });
+  });
 }
