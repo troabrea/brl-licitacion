@@ -1,0 +1,8 @@
+.git
+.env*
+node_modules
+dist
+qa-engine.cjs
+expediente
+CONVERSACION.md
+Baroli-respaldo-*.json

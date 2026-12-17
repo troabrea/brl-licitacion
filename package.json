@@ -1,0 +1,27 @@
+{
+  "name": "baroli-superate",
+  "version": "1.0.0",
+  "description": "Evaluación interna de Baroli para SUPERATE-CCC-LPN-2026-0006",
+  "type": "module",
+  "scripts": {
+    "test": "node qa.cjs && node qa-workspace.mjs",
+    "build": "node build.cjs",
+    "start": "node server.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "docx": "^9.17.0",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "lucide-preact": "^1.93.0",
+    "pg": "^8.23.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

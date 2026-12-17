@@ -1,0 +1,50 @@
+services:
+  baroli:
+    build: .
+    restart: unless-stopped
+    environment:
+      BAROLI_USERS: "${BAROLI_USERS:?Configura las cuentas de Baroli}"
+      PGHOST: postgres
+      PGUSER: baroli
+      PGDATABASE: baroli
+      PGPASSWORD: "${POSTGRES_PASSWORD:?Configura la clave de PostgreSQL}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks: [default, db]
+
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: baroli
+      POSTGRES_DB: baroli
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Configura la clave de PostgreSQL}"
+    volumes:
+      - baroli-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "baroli", "-d", "baroli"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [db]
+
+networks:
+  db:
+    internal: true
+
+volumes:
+  baroli-postgres:

@@ -1,0 +1,17 @@
+# Dependencias y archivos generados
+node_modules/
+/dist/
+/qa-engine.cjs
+*.log
+.DS_Store
+
+# Configuración local y respaldos
+.env*
+Baroli-respaldo-*.json
+*.pgdump
+*.dump
+
+# Expediente local y conversación de trabajo
+/expediente/*
+!/expediente/bases/
+/CONVERSACION.md
