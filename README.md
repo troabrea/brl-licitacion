@@ -31,9 +31,19 @@ El guardado es automático. Los cambios en campos distintos se combinan al sincr
 El HTML que se abre desde disco conserva el guardado local en el navegador. Los respaldos JSON contienen respuestas sin cifrar. Las referencias de anexos son texto y los archivos originales se conservan por separado.
 
 ## Desarrollo
-Con Node 22, ejecutar `npm ci` si faltan dependencias, luego `npm test` y `npm run build`. El empaquetador incrusta fuentes y dos modelos oficiales disponibles en `templates.js` y genera `dist/Baroli-Superate-0006.html`.
+El proyecto requiere Node 22.13 o posterior y pnpm 11 o superior. Corepack usa la versión exacta y la suma SHA-512 declaradas en `package.json`.
 
-Para probar el sitio compartido con PostgreSQL local, define `DATABASE_URL` y `BAROLI_USERS`, ejecuta `npm start` y abre `http://127.0.0.1:3000`. El servidor inicializa la tabla y crea el expediente de esta convocatoria en el primer arranque.
+```sh
+corepack pnpm install --frozen-lockfile
+corepack pnpm test
+corepack pnpm run build
+```
+
+La instalación verifica el lockfile y exige que pasen al menos 24 horas desde la publicación de cada paquete. Los scripts de instalación de dependencias requieren aprobación explícita. esbuild usa el binario de su plataforma instalado como dependencia opcional. [Seguridad de la cadena de suministro en pnpm](https://pnpm.io/supply-chain-security)
+
+El empaquetador incrusta fuentes y dos modelos oficiales disponibles en `templates.js` y genera `dist/Baroli-Superate-0006.html`.
+
+Para probar el sitio compartido con PostgreSQL local, define `DATABASE_URL` y `BAROLI_USERS`, ejecuta `corepack pnpm start` y abre `http://127.0.0.1:3000`. El servidor inicializa la tabla y crea el expediente de esta convocatoria en el primer arranque.
 
 - data.js contiene los criterios y fechas del pliego y TDR.
 - engine.js evalúa controles y la matriz provisional de 90. Exige evidencia declarada. No comprueba autenticidad de archivos. Las clasificaciones pública y social se tratan como excluyentes por precaución. La suma posible actual es 89 por la rúbrica de UX.

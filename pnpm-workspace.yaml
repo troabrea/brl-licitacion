@@ -1,0 +1,8 @@
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+blockExoticSubdeps: true
+trustLockfile: false
+verifyDepsBeforeRun: error
+strictDepBuilds: true
+allowBuilds:
+  esbuild: false
